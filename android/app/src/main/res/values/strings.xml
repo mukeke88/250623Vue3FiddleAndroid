@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">TinkerTank Android</string>
+    <string name="title_activity_main">TinkerTank Android</string>
+    <string name="package_name">com.tinkertank.androidversion</string>
+    <string name="custom_url_scheme">com.tinkertank.androidversion</string>
+</resources>
