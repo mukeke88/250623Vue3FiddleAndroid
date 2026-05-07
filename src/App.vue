@@ -49,6 +49,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 255, 255, 0.96);
   border-bottom: 1px solid var(--color-border);
   backdrop-filter: blur(10px);
+  padding-top: max(12px, env(safe-area-inset-top));
 }
 
 .app-nav {

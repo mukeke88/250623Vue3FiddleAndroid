@@ -103,6 +103,9 @@ const isFocused = ref(false);
 const redBorderActive = ref(false);
 const altECount = ref(0);
 const startTime = ref(null);
+const hintButtonRef = ref(null);
+const hintButtonPosition = ref(null);
+const hintDragState = ref(null);
 
 const quickMode = computed({
   get: () => learningStore.quickMode,
@@ -507,8 +510,64 @@ const handleAltEAction = ({ revealWhenUnfocused = false } = {}) => {
   }
 };
 
-const handleHintButtonPointerDown = () => {
+const clampHintButtonPosition = (x, y) => {
+  const button = hintButtonRef.value;
+  if (!button) return { x, y };
+
+  const rect = button.getBoundingClientRect();
+  const padding = 8;
+  const maxX = Math.max(padding, window.innerWidth - rect.width - padding);
+  const maxY = Math.max(padding, window.innerHeight - rect.height - padding);
+
+  return {
+    x: Math.min(Math.max(padding, x), maxX),
+    y: Math.min(Math.max(padding, y), maxY)
+  };
+};
+
+const hintButtonStyle = computed(() => {
+  if (!hintButtonPosition.value) return {};
+
+  return {
+    left: `${hintButtonPosition.value.x}px`,
+    top: `${hintButtonPosition.value.y}px`,
+    right: 'auto',
+    bottom: 'auto'
+  };
+});
+
+const handleHintButtonPointerDown = (event) => {
+  const button = hintButtonRef.value;
+  if (button) {
+    const rect = button.getBoundingClientRect();
+    hintDragState.value = {
+      pointerId: event.pointerId,
+      offsetX: event.clientX - rect.left,
+      offsetY: event.clientY - rect.top
+    };
+    hintButtonPosition.value = clampHintButtonPosition(rect.left, rect.top);
+    button.setPointerCapture?.(event.pointerId);
+  }
+
   handleAltEAction({ revealWhenUnfocused: true });
+};
+
+const handleHintButtonPointerMove = (event) => {
+  const dragState = hintDragState.value;
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
+
+  hintButtonPosition.value = clampHintButtonPosition(
+    event.clientX - dragState.offsetX,
+    event.clientY - dragState.offsetY
+  );
+};
+
+const handleHintButtonPointerEnd = (event) => {
+  const dragState = hintDragState.value;
+  if (!dragState || dragState.pointerId !== event.pointerId) return;
+
+  hintButtonRef.value?.releasePointerCapture?.(event.pointerId);
+  hintDragState.value = null;
 };
 
 const handleKeyDown = (event) => {
@@ -547,10 +606,16 @@ const handleKeyDown = (event) => {
   <div class="memory-game-container page-content">
     <button
       v-if="gameStarted"
+      ref="hintButtonRef"
       type="button"
       class="floating-hint-button"
+      :class="{ 'is-dragging': hintDragState }"
+      :style="hintButtonStyle"
       aria-label="Reveal hint"
-      @pointerdown.prevent="handleHintButtonPointerDown"
+      @pointerdown.prevent="handleHintButtonPointerDown($event)"
+      @pointermove.prevent="handleHintButtonPointerMove($event)"
+      @pointerup.prevent="handleHintButtonPointerEnd($event)"
+      @pointercancel.prevent="handleHintButtonPointerEnd($event)"
       @click.prevent
     >
       Hint
@@ -561,11 +626,6 @@ const handleKeyDown = (event) => {
     </div>
     <div class="main-game-area">
       <div v-if="gameStarted" class="game-area">
-        <div class="alt-e-container">
-          <div v-if="altECount > 0" class="alt-e-counter">
-            {{ altECount }}
-          </div>
-        </div>
         <div class="validation-output" ref="validationOutputRef">
           <span
             v-for="(word, index) in displayedWords"
@@ -658,29 +718,6 @@ const handleKeyDown = (event) => {
 
 .back-link:hover {
   text-decoration: underline;
-}
-
-.alt-e-container {
-  position: absolute;
-  top: 5px;
-  right: 5px;
-  display: flex;
-  align-items: center;
-  z-index: 2;
-  gap: 5px;
-}
-
-.alt-e-counter {
-  background-color: red;
-  color: white;
-  border-radius: 50%;
-  width: 24px;
-  height: 24px;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  font-size: 14px;
-  font-weight: bold;
 }
 
 .validation-output {
@@ -800,11 +837,21 @@ const handleKeyDown = (event) => {
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
   cursor: pointer;
   font-weight: 700;
+  touch-action: none;
+  user-select: none;
 }
 
 .floating-hint-button:active {
   transform: translateY(1px);
   background: #b71c1c;
+}
+
+.floating-hint-button.is-dragging {
+  cursor: grabbing;
+}
+
+.floating-hint-button.is-dragging:active {
+  transform: none;
 }
 
 .floating-hint-count {
