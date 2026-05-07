@@ -106,6 +106,7 @@ const startTime = ref(null);
 const hintButtonRef = ref(null);
 const hintButtonPosition = ref(null);
 const hintDragState = ref(null);
+const hintDragThreshold = 6;
 
 const quickMode = computed({
   get: () => learningStore.quickMode,
@@ -124,6 +125,16 @@ const allCorrect = computed(() => {
   const original = wordsOriginal.value.join('');
   return typedText.value === original;
 });
+
+const focusTypedInput = () => {
+  const scrollX = window.scrollX;
+  const scrollY = window.scrollY;
+  typedInputRef.value?.focus({ preventScroll: true });
+  window.scrollTo(scrollX, scrollY);
+  requestAnimationFrame(() => {
+    window.scrollTo(scrollX, scrollY);
+  });
+};
 
 const getTextareaClasses = computed(() => {
   const classes = ['typed-input'];
@@ -145,7 +156,7 @@ onMounted(() => {
   lastContentId.value = textInputStore.contentId;
   nextTick(() => {
     if (typedInputRef.value) {
-      typedInputRef.value.focus();
+      focusTypedInput();
     }
   });
 
@@ -160,7 +171,7 @@ watch(() => route.path, (newPath) => {
   if ((newPath === '/memory-game' || newPath === '/learning') && !typedText.value) {
     nextTick(() => {
       if (typedInputRef.value) {
-        typedInputRef.value.focus();
+        focusTypedInput();
       }
     });
   }
@@ -397,7 +408,7 @@ const displayedWords = computed(() => {
   return result;
 });
 
-const revealWordAtIndex = (targetIndex) => {
+const revealWordAtIndex = (targetIndex, { focusAfterReveal = true } = {}) => {
   if (targetIndex >= wordsOriginal.value.length) return false;
 
   const beforeText = typedText.value;
@@ -412,9 +423,11 @@ const revealWordAtIndex = (targetIndex) => {
   const remainingTypedPart = wordsTyped.value.slice(targetIndex + 1);
   const newTextArray = correctedPart.concat(remainingTypedPart);
   typedText.value = newTextArray.join('');
-  nextTick(() => {
-    typedInputRef.value?.focus();
-  });
+  if (focusAfterReveal) {
+    nextTick(() => {
+      focusTypedInput();
+    });
+  }
 
   return typedText.value !== beforeText || revealedIndices.value.size !== beforeRevealCount;
 };
@@ -425,7 +438,7 @@ const handleWordClick = (index) => {
   }
 };
 
-const revealClause = () => {
+const revealClause = ({ focusAfterReveal = true } = {}) => {
     const originalText = wordsOriginal.value.join('');
     const mode = hyperMode.value ? 'hyper' : 'quick';
     const clauses = segmentClauses(originalText, textInputStore.languageMode, mode);
@@ -467,43 +480,45 @@ const revealClause = () => {
     }
 
     if (clauseToRevealEndWordIndex !== -1 && clauseToRevealEndWordIndex < wordsOriginal.value.length) {
-        return revealWordAtIndex(clauseToRevealEndWordIndex);
+        return revealWordAtIndex(clauseToRevealEndWordIndex, { focusAfterReveal });
     }
 
     return false;
 };
 
-const revealWord = () => {
+const revealWord = ({ focusAfterReveal = true } = {}) => {
     const incorrectIndices = wordsTyped.value.map((word, i) =>
       (word !== wordsOriginal.value[i] && i < wordsOriginal.value.length) ? i : -1
     ).filter(i => i !== -1);
 
     if (incorrectIndices.length > 0) {
       const lastIncorrectIndex = incorrectIndices[incorrectIndices.length - 1];
-      return revealWordAtIndex(lastIncorrectIndex);
+      return revealWordAtIndex(lastIncorrectIndex, { focusAfterReveal });
     }
 
     const nextWordIndex = wordsTyped.value.length;
     if (nextWordIndex < wordsOriginal.value.length) {
-      return revealWordAtIndex(nextWordIndex);
+      return revealWordAtIndex(nextWordIndex, { focusAfterReveal });
     }
 
     return false;
 }
 
-const handleAltEAction = ({ revealWhenUnfocused = false } = {}) => {
+const handleAltEAction = ({ revealWhenUnfocused = false, focusAfterReveal = true } = {}) => {
   redBorderActive.value = true;
 
   if (!isFocused.value && !revealWhenUnfocused) {
-    typedInputRef.value?.focus();
+    focusTypedInput();
     return;
   }
 
-  typedInputRef.value?.focus();
+  if (focusAfterReveal) {
+    focusTypedInput();
+  }
 
   const revealed = (quickMode.value || hyperMode.value)
-    ? revealClause()
-    : revealWord();
+    ? revealClause({ focusAfterReveal })
+    : revealWord({ focusAfterReveal });
 
   if (revealed) {
     altECount.value++;
@@ -532,7 +547,8 @@ const hintButtonStyle = computed(() => {
     left: `${hintButtonPosition.value.x}px`,
     top: `${hintButtonPosition.value.y}px`,
     right: 'auto',
-    bottom: 'auto'
+    bottom: 'auto',
+    transform: 'none'
   };
 });
 
@@ -542,19 +558,26 @@ const handleHintButtonPointerDown = (event) => {
     const rect = button.getBoundingClientRect();
     hintDragState.value = {
       pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
       offsetX: event.clientX - rect.left,
-      offsetY: event.clientY - rect.top
+      offsetY: event.clientY - rect.top,
+      hasDragged: false
     };
     hintButtonPosition.value = clampHintButtonPosition(rect.left, rect.top);
     button.setPointerCapture?.(event.pointerId);
   }
-
-  handleAltEAction({ revealWhenUnfocused: true });
 };
 
 const handleHintButtonPointerMove = (event) => {
   const dragState = hintDragState.value;
   if (!dragState || dragState.pointerId !== event.pointerId) return;
+
+  const deltaX = event.clientX - dragState.startX;
+  const deltaY = event.clientY - dragState.startY;
+  if (Math.hypot(deltaX, deltaY) >= hintDragThreshold) {
+    dragState.hasDragged = true;
+  }
 
   hintButtonPosition.value = clampHintButtonPosition(
     event.clientX - dragState.offsetX,
@@ -568,6 +591,10 @@ const handleHintButtonPointerEnd = (event) => {
 
   hintButtonRef.value?.releasePointerCapture?.(event.pointerId);
   hintDragState.value = null;
+
+  if (!dragState.hasDragged) {
+    handleAltEAction({ revealWhenUnfocused: true, focusAfterReveal: false });
+  }
 };
 
 const handleKeyDown = (event) => {
@@ -820,8 +847,8 @@ const handleKeyDown = (event) => {
 
 .floating-hint-button {
   position: fixed;
-  right: max(18px, env(safe-area-inset-right));
-  bottom: max(22px, env(safe-area-inset-bottom));
+  left: max(18px, env(safe-area-inset-left));
+  top: 50%;
   z-index: 2000;
   display: inline-flex;
   min-width: 72px;
@@ -839,10 +866,10 @@ const handleKeyDown = (event) => {
   font-weight: 700;
   touch-action: none;
   user-select: none;
+  transform: translateY(-50%);
 }
 
 .floating-hint-button:active {
-  transform: translateY(1px);
   background: #b71c1c;
 }
 
