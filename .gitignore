@@ -14,13 +14,67 @@ dist-ssr
 coverage
 *.local
 
+# Dependencies
+node_modules/
+
+# Vue / Vite build outputs
+dist/
+dist-ssr/
+coverage/
+
+# Capacitor generated web assets copied into Android
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+
+# Android / Gradle build outputs
+android/.gradle/
+android/**/build/
+android/**/out/
+android/**/bin/
+android/**/gen/
+android/*.iml
+android/**/*.iml
+android/local.properties
+
+# Android packaged artifacts
+*.apk
+*.ap_
+*.aab
+*.aar
+*.dex
+*.class
+
+# Android Studio / IntelliJ
+.idea/
+android/.idea/
+android/.navigation/
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+
+# Signing keys and local secrets
+*.jks
+*.keystore
+google-services.json
+
+# Android profiling / lint generated files
+*.hprof
+android/lint/intermediates/
+android/lint/generated/
+android/lint/outputs/
+android/lint/tmp/
+
+# Capacitor Cordova generated plugin bridge
+android/capacitor-cordova-android-plugins/
+
 /cypress/videos/
 /cypress/screenshots/
 
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json
-.idea
 *.suo
 *.ntvs*
 *.njsproj
