@@ -488,6 +488,29 @@ const revealWord = () => {
     return false;
 }
 
+const handleAltEAction = ({ revealWhenUnfocused = false } = {}) => {
+  redBorderActive.value = true;
+
+  if (!isFocused.value && !revealWhenUnfocused) {
+    typedInputRef.value?.focus();
+    return;
+  }
+
+  typedInputRef.value?.focus();
+
+  const revealed = (quickMode.value || hyperMode.value)
+    ? revealClause()
+    : revealWord();
+
+  if (revealed) {
+    altECount.value++;
+  }
+};
+
+const handleHintButtonPointerDown = () => {
+  handleAltEAction({ revealWhenUnfocused: true });
+};
+
 const handleKeyDown = (event) => {
   if (event.altKey && event.key.toLowerCase() === 't') {
     event.preventDefault();
@@ -515,24 +538,24 @@ const handleKeyDown = (event) => {
 
   event.preventDefault();
 
-  redBorderActive.value = true;
-
-  if (!isFocused.value) {
-    typedInputRef.value?.focus();
-  } else {
-    const revealed = (quickMode.value || hyperMode.value)
-      ? revealClause()
-      : revealWord();
-    if (revealed) {
-      altECount.value++;
-    }
-  }
+  handleAltEAction();
 };
 
 </script>
 
 <template>
   <div class="memory-game-container page-content">
+    <button
+      v-if="gameStarted"
+      type="button"
+      class="floating-hint-button"
+      aria-label="Reveal hint"
+      @pointerdown.prevent="handleHintButtonPointerDown"
+      @click.prevent
+    >
+      Hint
+      <span v-if="altECount > 0" class="floating-hint-count">{{ altECount }}</span>
+    </button>
     <div v-if="textInputStore.showFirstLetters" class="sfl-hint">
       {{ textInputStore.firstLettersContent }}
     </div>
@@ -756,6 +779,44 @@ const handleKeyDown = (event) => {
   line-height: inherit;
   font-size: 16px;
   box-sizing: border-box;
+}
+
+.floating-hint-button {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(22px, env(safe-area-inset-bottom));
+  z-index: 2000;
+  display: inline-flex;
+  min-width: 72px;
+  min-height: 52px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: #d32f2f;
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.24);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.floating-hint-button:active {
+  transform: translateY(1px);
+  background: #b71c1c;
+}
+
+.floating-hint-count {
+  min-width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  font-size: 13px;
+  font-weight: 700;
 }
 
 @media (max-width: 720px) {
